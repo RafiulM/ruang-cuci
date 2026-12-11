@@ -49,6 +49,71 @@ function niceStep(value: number) {
   return step * magnitude;
 }
 
+function smoothPath(points: Array<{ x: number; y: number }>) {
+  if (points.length === 0) return "";
+  if (points.length === 1) {
+    return `M ${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+  }
+
+  const count = points.length;
+  const span = Array.from(
+    { length: count - 1 },
+    (_, index) => points[index + 1].x - points[index].x,
+  );
+  const slope = Array.from({ length: count - 1 }, (_, index) =>
+    span[index] === 0
+      ? 0
+      : (points[index + 1].y - points[index].y) / span[index],
+  );
+  const tangent = new Array<number>(count);
+  tangent[0] = slope[0];
+  tangent[count - 1] = slope[count - 2];
+
+  // Monotone cubic tangents keep the curve from dipping below zero or
+  // overshooting a day's earnings while still looking smooth.
+  for (let index = 1; index < count - 1; index += 1) {
+    tangent[index] =
+      slope[index - 1] * slope[index] <= 0
+        ? 0
+        : (slope[index - 1] + slope[index]) / 2;
+  }
+
+  for (let index = 0; index < count - 1; index += 1) {
+    if (slope[index] === 0) {
+      tangent[index] = 0;
+      tangent[index + 1] = 0;
+      continue;
+    }
+    let alpha = tangent[index] / slope[index];
+    let beta = tangent[index + 1] / slope[index];
+    if (alpha < 0) {
+      alpha = 0;
+      tangent[index] = 0;
+    }
+    if (beta < 0) {
+      beta = 0;
+      tangent[index + 1] = 0;
+    }
+    const magnitude = Math.hypot(alpha, beta);
+    if (magnitude > 3) {
+      const scale = 3 / magnitude;
+      tangent[index] = scale * alpha * slope[index];
+      tangent[index + 1] = scale * beta * slope[index];
+    }
+  }
+
+  const first = points[0];
+  let path = `M ${first.x.toFixed(1)},${first.y.toFixed(1)}`;
+  for (let index = 0; index < count - 1; index += 1) {
+    const next = points[index + 1];
+    const handle = span[index] / 3;
+    const controlOneY = points[index].y + tangent[index] * handle;
+    const controlTwoY = next.y - tangent[index + 1] * handle;
+    path += ` C ${(points[index].x + handle).toFixed(1)},${controlOneY.toFixed(1)} ${(next.x - handle).toFixed(1)},${controlTwoY.toFixed(1)} ${next.x.toFixed(1)},${next.y.toFixed(1)}`;
+  }
+  return path;
+}
+
 export function ServiceEarningsChart({ data }: { data: ServiceEarningsData }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(680);
@@ -196,16 +261,16 @@ export function ServiceEarningsChart({ data }: { data: ServiceEarningsData }) {
 
               {data.series.map((item, seriesIndex) => {
                 const color = LINE_COLORS[seriesIndex % LINE_COLORS.length];
-                const points = item.values
-                  .map(
-                    (value, index) =>
-                      `${x(index).toFixed(1)},${y(value).toFixed(1)}`,
-                  )
-                  .join(" ");
+                const path = smoothPath(
+                  item.values.map((value, index) => ({
+                    x: x(index),
+                    y: y(value),
+                  })),
+                );
                 return (
                   <g key={item.name}>
-                    <polyline
-                      points={points}
+                    <path
+                      d={path}
                       fill="none"
                       stroke={color}
                       strokeWidth={2.5}
