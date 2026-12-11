@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   description: siteConfig.description,
 };
 
-const themeScript = `(function(){try{var s=localStorage.getItem("ruang-cuci-theme");var d=s==="dark"||(s!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
+const themeScript = `(function(){try{var s=localStorage.getItem("ruang-cuci-theme");var d=s==="dark"||(s!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",d?"#0b1210":"#f7f5ef");}catch(e){}})();`;
 
 export default function RootLayout({
   children,
