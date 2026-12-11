@@ -27,26 +27,37 @@ Apply migrations once per release. `MIGRATION_DATABASE_URL` takes precedence onl
 
 ## Docker image
 
-`Dockerfile` builds two targets from one `next build`. The default `runner` target ships `.next/standalone`: a minimal server, the traced runtime files, and nothing else. The `migrator` target adds `drizzle-orm` and the committed SQL so a release can migrate before the new app starts.
+`Dockerfile` builds the production image from one `next build`. The default `runner` target ships `.next/standalone` plus the migration SQL and scripts. When the container starts, `scripts/docker-start.mjs`:
+
+1. takes a PostgreSQL advisory lock,
+2. applies pending Drizzle migrations (using `MIGRATION_DATABASE_URL` when set, otherwise `DATABASE_URL`),
+3. starts `server.js` only if migrations succeeded.
+
+This means a production container never serves a schema older than its code. The lock makes rolling or overlapping starts safe. If the database is unreachable or a migration fails, the container exits and the platform can retry instead of serving a broken app.
+
+Migrations intentionally do **not** run during `docker build`: a build must not need production database credentials or network access. Build-time runs also cannot be retried per environment. The image is environment-agnostic; database work happens at release/container start.
 
 ```sh
 docker build -t my-app .
-docker build --target migrator -t my-app-migrate .
-```
-
-`next build` reads `DATABASE_URL` and `BETTER_AUTH_SECRET` while collecting page data, so the builder stage sets throwaway placeholders on that single command. They are not stored in image metadata and are never used at runtime. Pass real values to the running container instead; do not put secrets in `--build-arg`, `ENV`, or the image.
-
-```sh
-docker run --rm \
-  -e DATABASE_URL="$DATABASE_URL" \
-  my-app-migrate
-
 docker run -d -p 3000:3000 \
   -e DATABASE_URL="$DATABASE_URL" \
   -e BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
   -e BETTER_AUTH_URL="https://your-app.example" \
   my-app
 ```
+
+The same image has an explicit `migrator` target for platforms that prefer a separate release job. It runs only the migration command and exits:
+
+```sh
+docker build --target migrator -t my-app-migrate .
+docker run --rm \
+  -e DATABASE_URL="$DATABASE_URL" \
+  my-app-migrate
+```
+
+Even when using the separate migrator, the runner checks for pending migrations on start; applied migrations are a no-op.
+
+`next build` reads `DATABASE_URL` and `BETTER_AUTH_SECRET` while collecting page data, so the builder stage sets throwaway placeholders on that single command. They are not stored in image metadata and are never used at runtime. Pass real values to the running container instead; do not put secrets in `--build-arg`, `ENV`, or the image.
 
 `BETTER_AUTH_URL` must be the origin browsers actually use, including the port. Cookie-authenticated mutations reject any other origin. Behind a proxy or load balancer, set it to the public URL, not the container address.
 

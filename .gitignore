@@ -16,6 +16,7 @@ playwright-report/
 test-results/
 coverage/
 .DS_Store
+.bikinpakeai/
 *.log
 .vercel/
 .claude/settings.local.json

@@ -1,7 +1,8 @@
 {
-  "id": "postgres",
-  "name": "Base Postgres",
-  "description": "An AI-friendly foundation with Drizzle and PostgreSQL.",
+  "id": "ruang-cuci",
+  "slug": "ruang-cuci",
+  "name": "Ruang Cuci",
+  "description": "Aplikasi laundry kiloan: catat cucian, lacak status, dan kelola invoice.",
   "baseVersion": "0.1.0",
   "database": "postgresql"
 }

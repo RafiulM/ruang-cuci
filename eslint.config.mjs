@@ -7,6 +7,7 @@ export default defineConfig([
   ...nextTs,
   globalIgnores([
     ".next/**",
+    ".bikinpakeai/**",
     "node_modules/**",
     "next-env.d.ts",
     "playwright-report/**",

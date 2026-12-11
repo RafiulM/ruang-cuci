@@ -1,9 +1,10 @@
 import starter from "../../starter.config.json";
 
-// Change these values to give every page your app's name and description.
+// Shared identity for metadata, auth cookies, and app links.
 export const siteConfig = {
   id: starter.id,
-  name: starter.name,
-  description: starter.description,
-  homePath: "/app",
+  name: "Ruang Cuci",
+  description:
+    "Laundry kiloan dengan status pesanan yang jelas, invoice otomatis, dan halaman lacak untuk pelanggan.",
+  homePath: "/dashboard",
 } as const;

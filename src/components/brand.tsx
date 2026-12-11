@@ -1,21 +1,23 @@
 import Link from "next/link";
-import { Layers2 } from "lucide-react";
+import { WashingMachine } from "lucide-react";
 import { siteConfig } from "@/config/site";
 
-export function Brand() {
+export function Brand({ href = "/" }: { href?: string }) {
   return (
     <Link
-      href="/"
-      className="inline-flex items-center gap-2.5 rounded-sm font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-      aria-label={`${siteConfig.name} home`}
+      href={href}
+      className="inline-flex items-center gap-3 rounded-xl text-foreground no-underline"
+      aria-label={`${siteConfig.name} — beranda`}
     >
-      <span className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
-        <Layers2 className="size-4" aria-hidden="true" />
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">
+        <WashingMachine className="size-5" aria-hidden="true" />
       </span>
-      <span>
-        {siteConfig.name}
-        <span className="ml-2 font-normal text-muted-foreground">
-          / starter
+      <span className="flex flex-col leading-none">
+        <span className="font-serif text-2xl font-semibold tracking-tight">
+          {siteConfig.name}
+        </span>
+        <span className="mt-1 text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+          Laundry kiloan
         </span>
       </span>
     </Link>

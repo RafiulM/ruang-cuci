@@ -2,9 +2,13 @@
 # service: compose.dev.yaml is for local development only and is not used here.
 #
 #   docker build -t my-app .
-#   docker build --target migrator -t my-app-migrate .
+#   docker run ... my-app
 #
-# Run the migrator once per release, then start the app. See docs/deployment.md.
+# The runner applies pending migrations automatically before starting the
+# server. The explicit migrator target remains available for release jobs.
+#
+#   docker build --target migrator -t my-app-migrate .
+#   docker run --rm -e DATABASE_URL="$DATABASE_URL" my-app-migrate
 
 ARG NODE_VERSION=22-slim
 
@@ -42,17 +46,19 @@ RUN mkdir .next && chown node:node .next
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 
-# --- Migrator: apply committed SQL once per release --------------------------
-# Uses MIGRATION_DATABASE_URL when set, otherwise DATABASE_URL. drizzle-orm has
-# no runtime dependencies, and the standalone bundle already carries pg.
-FROM runtime AS migrator
+# Migration assets. They are applied by scripts/docker-start.mjs before the
+# server starts, and are also used by the explicit migrator target below.
 COPY --from=deps --chown=node:node /app/node_modules/drizzle-orm ./node_modules/drizzle-orm
-COPY --chown=node:node drizzle ./drizzle
-COPY --chown=node:node scripts ./scripts
+COPY --from=builder --chown=node:node /app/drizzle ./drizzle
+COPY --from=builder --chown=node:node /app/scripts ./scripts
+
+# --- Migrator: apply committed SQL once per release, without starting app ----
+# Uses MIGRATION_DATABASE_URL when set, otherwise DATABASE_URL.
+FROM runtime AS migrator
 USER node
 CMD ["node", "scripts/migrate.mjs"]
 
-# --- Runner: the app. Keep last so it stays the default build target ----------
+# --- Runner: migrate, then start the app -------------------------------------
 FROM runtime AS runner
 USER node
 EXPOSE 3000
@@ -61,4 +67,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD \
   node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/icon.svg').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 
-CMD ["node", "server.js"]
+CMD ["node", "scripts/docker-start.mjs"]

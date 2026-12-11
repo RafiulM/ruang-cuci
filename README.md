@@ -1,120 +1,105 @@
-# Base Postgres — ngodingpakeai starters
+# Ruang Cuci
 
-The PostgreSQL edition of the base starter: **Next.js, Drizzle ORM, PostgreSQL, Better Auth, Tailwind CSS, shadcn/ui, and Motion**. It includes working accounts, a blank protected app, an authenticated Notes API demonstrating the backend standard, project skills, and Context7 configuration.
+Aplikasi laundry kiloan untuk satu outlet: mencatat cucian masuk, memperbarui status, menerbitkan invoice, mencatat pembayaran, dan memberi pelanggan halaman lacak tanpa akun.
 
-This is an independent starter. Use it as the foundation for your dashboard, chatbot, or another app.
+Dibangun dari starter PostgreSQL ngodingpakeai: Next.js App Router, TypeScript, Tailwind CSS, Better Auth, Drizzle ORM, dan PostgreSQL.
 
-## Start here
+## Fitur
 
-Install **Node.js 22.12 or newer** and **Docker Desktop**, then start Docker Desktop. Open this project folder in your AI editor and prompt:
+| Halaman           | Rute            | Isi                                                                                      |
+| ----------------- | --------------- | ---------------------------------------------------------------------------------------- |
+| Landing           | `/`             | Layanan & harga dari database, cara kerja, FAQ, pintu masuk login dan lacak              |
+| Login staff       | `/login`        | Masuk dengan email + kata sandi                                                          |
+| Akun pertama      | `/sign-up`      | Hanya terbuka saat belum ada akun staff. Setelah itu pendaftaran ditutup                 |
+| Dashboard         | `/dashboard`    | Pesanan aktif, KPI, pencarian, filter status/pembayaran, aksi ubah status                |
+| Catat cucian      | `/cucian-baru`  | Pelanggan lama/baru, multi-layanan, berat/pcs, total otomatis, estimasi, pembayaran awal |
+| Semua pesanan     | `/pesanan`      | Daftar aktif dan riwayat dengan filter                                                   |
+| Detail pesanan    | `/pesanan/[id]` | Tracker status, ubah status, batalkan, tandai lunas, riwayat, invoice                    |
+| Invoice cetak     | `/invoice/[id]` | Halaman cetak/PDF bersih dengan identitas outlet                                         |
+| Pelanggan         | `/pelanggan`    | Pencarian, daftar, tambah pelanggan                                                      |
+| Layanan & tarif   | `/layanan`      | Harga per kg/pcs, estimasi hari, aktif/nonaktif, tambah/edit                             |
+| Riwayat & laporan | `/laporan`      | Pendapatan, pesanan selesai, layanan terlaris, ekspor CSV, filter periode                |
+| Pengaturan        | `/pengaturan`   | Identitas outlet, jam buka, awalan kode/invoice, footer invoice, akun staff              |
+| Lacak publik      | `/lacak`        | Kode pesanan + nomor HP, status, rincian, tagihan                                        |
 
-> Build a personal reading list with accounts. Set up this project, run it, and let each person manage their own books.
+Semua data pelanggan dan pesanan membutuhkan sesi staff. Halaman lacak hanya membuka satu pesanan bila kode dan nomor HP cocok, dengan pembatasan percobaan per alamat IP.
 
-The agent instructions make local setup part of the first app-building prompt, then continue your feature. No separate database setup prompt is needed. See [the first-run workflow](docs/local-development.md).
+## Jalankan
 
-Or run inside this folder:
+Prasyarat: Node.js 22.12+ dan Docker Desktop (untuk PostgreSQL lokal).
 
 ```sh
-npm run setup
-npm run dev
+npm run setup     # pasang dependency, siapkan .env.local, nyalakan PostgreSQL, migrasi
+npm run dev -- --port 3004
 ```
 
-Open [localhost:3000](http://localhost:3000) and create your own account.
+Buka `http://localhost:3004`. `BETTER_AUTH_URL` di `.env.local` harus sama dengan origin yang dipakai. Jika port 3000/3004 sudah dipakai aplikasi lain, jalankan di port lain dan sesuaikan `BETTER_AUTH_URL`.
 
-Setup installs pinned dependencies, generates a private auth secret and database password, starts PostgreSQL 17 through `compose.dev.yaml` in Docker, waits for it to be healthy, applies migrations, and checks the connection. Values live in ignored `.env.local`; repeated setup preserves existing values and database records.
+### Pertama kali
 
-The database is published only on loopback. Fresh setup selects an available high port and records it in `.env.local`. Its data lives in a named Docker volume. Each fresh copy gets a unique Compose project name and its own credentials. To stop it while keeping data, run `npm run db:down`; `npm run db:up` starts it again. Different local copies need different `POSTGRES_PORT` values if running simultaneously.
+1. Buka `/login`, klik **Buat akun staff**.
+2. Isi nama, email, dan kata sandi. Akun pertama langsung masuk ke dashboard.
+3. Pendaftaran ditutup otomatis setelah akun staff pertama dibuat.
+4. Layanan awal dan identitas outlet sudah diisi lewat migrasi. Ubah di **Layanan & Tarif** dan **Pengaturan Outlet**.
 
-## Already have PostgreSQL?
+Tidak ada akun demo atau data contoh yang ditanam. Database mulai bersih; pesanan pertama dibuat dari dashboard.
 
-Set a connection string in `.env.local` **before** running setup:
+## Perintah
 
-```dotenv
-DATABASE_URL=postgresql://user:password@host:5432/database
+| Perintah                                    | Kegunaan                                                    |
+| ------------------------------------------- | ----------------------------------------------------------- |
+| `npm run dev`                               | Jalankan aplikasi (gunakan `-- --port <port>` bila perlu)   |
+| `npm run check`                             | Lint, typecheck, dan unit test dengan PostgreSQL disposable |
+| `npm run build` / `npm start`               | Build dan jalankan production                               |
+| `npm run test:e2e`                          | Browser test di port 3101; build dulu, lalu jalankan        |
+| `npm run db:generate`                       | Buat migrasi setelah mengubah schema Drizzle                |
+| `npm run db:migrate`                        | Terapkan migrasi                                            |
+| `npm run db:status` / `db:logs` / `db:down` | Kelola PostgreSQL lokal tanpa menghapus data                |
+| `npm run db:studio`                         | Buka Drizzle Studio                                         |
+| `npm run doctor`                            | Cek konfigurasi, database, auth, dan skill AI               |
+
+## Data
+
+Tabel utama: `customers`, `services`, `orders`, `order_items`, `order_status_history`, `invoices`, `payments`, `outlet_settings`. Detail ada di `src/db/schema/`.
+
+- Kode pesanan dan nomor invoice dibuat otomatis dengan format `LDY-YYMMDD-001` / `INV-YYMMDD-001` (awalan bisa diubah di Pengaturan).
+- Harga disalin ke `order_items` saat transaksi agar riwayat tetap benar setelah tarif berubah.
+- Status mengikuti alur `diterima → dicuci → dikeringkan → siap_diambil → sudah_diambil`; pembatalan hanya dari tiga status awal.
+- Pembayaran dicatat di `payments` (tunai/transfer); invoice dan pesanan ikut ditandai lunas.
+- Laporan menghitung pendapatan dari pembayaran yang diterima, sedangkan riwayat menampilkan pesanan yang sudah diambil.
+
+## Sumber data
+
+Semua data operasional berasal dari PostgreSQL melalui service di `src/services/`:
+
+- Dashboard, pesanan, pelanggan, layanan, laporan, invoice, dan lacak membaca data asli.
+- Landing mengambil layanan aktif, jumlah layanan, dan jam buka dari database. Teks fitur, langkah, dan FAQ adalah konten marketing statis, bukan baris data.
+- Login mengambil identitas outlet dan status akun staff dari database.
+- Pratinjau invoice di Pengaturan memakai pesanan terakhir yang benar-benar ada. Kalau belum ada pesanan, yang tampil adalah empty state, bukan contoh palsu.
+- Tidak ada pelanggan, pesanan, pembayaran, atau invoice contoh yang ditanam di aplikasi.
+
+## Struktur
+
+```text
+src/app/                 halaman publik, auth, area staff, invoice, API routes
+src/components/          staff shell, form, tabel, dialog, UI primitif
+src/services/            seluruh query Drizzle dan aturan domain
+src/validators/          skema Zod untuk input API
+src/db/schema/           tabel PostgreSQL per file
+drizzle/                 migrasi SQL dan metadata
+e2e/                     alur browser: auth, order, pembayaran, lacak, laporan
 ```
 
-Then run the same setup and dev commands. A supplied connection bypasses Docker and migrations target that database. Use a database dedicated to this app. Follow your provider's TLS requirements; never disable certificate checks to make a connection work.
+API mengikuti pola **route → session/permission + validasi → service → Drizzle**. Mutasi memakai `Origin` yang cocok; respons API `private, no-store`. Halaman staff memanggil `requireSession()` di server dan mengambil data lewat service.
 
-If your provider supplies separate pooled and direct connections, use the pooled URL for `DATABASE_URL` and the direct URL for `MIGRATION_DATABASE_URL`. Migration commands prefer the latter. Do not commit either URL.
+## Batasan versi ini
 
-## Build with a prompt
+- Satu outlet dan satu akun staff. Belum ada multi-cabang atau banyak role.
+- Pembayaran hanya dicatat manual (tunai/transfer); tidak ada payment gateway.
+- Belum ada reset kata sandi lewat email atau notifikasi WhatsApp.
+- Invoice dibagikan sebagai hasil cetak/PDF browser; tautan invoice staff tetap memerlukan login.
+- Laporan memakai zona waktu Asia/Jakarta dan belum mendukung ekspor Excel.
 
-Enable Context7 once in your editor; see [AI editor setup](docs/ai-workflow.md). Then try:
+## Lisensi
 
-> Read AGENTS.md and use build-feature. Create a personal reading list. Let me add books, mark them finished, and delete them. Each account should only see its own books. Use Drizzle with PostgreSQL and Context7 for current documentation. Build the smallest working version and test it.
-
-No model API key is required by the app. The AI integration supports your coding workflow; runtime chatbot features belong in a derivative.
-
-## What is included
-
-| Area           | Included                                                                     |
-| -------------- | ---------------------------------------------------------------------------- |
-| App            | Next.js App Router, React, strict TypeScript                                 |
-| Data           | Drizzle ORM, node-postgres connection pool, PostgreSQL migrations            |
-| Local database | PostgreSQL 17 in Docker, persistent volume, random credentials, healthcheck  |
-| Accounts       | Better Auth signup/signin/signout, real server-side sessions                 |
-| Roles          | Better Auth access control, permission-guarded API routes and admin page     |
-| UI             | Tailwind v4, shadcn/ui primitives, Lucide icons, Motion with reduced motion  |
-| AI workflow    | AGENTS.md + agent.md, four project skills, Context7 configs for four editors |
-| Quality        | Lint, types, formatting, real PostgreSQL tests, browser auth tests, CI       |
-| Derivatives    | Safe source copier retaining PostgreSQL tooling and base version metadata    |
-
-## Backend example
-
-The [Notes API](docs/backend.md) demonstrates the standard: **API routes → Better Auth session checks and validation → services → Drizzle/PostgreSQL**. It supports real CRUD with per-account ownership. Database queries live in `src/services/`; each Drizzle table lives in its own file under `src/db/schema/`. The feature-building skill follows this structure for future prompts.
-
-The same doc covers **role-based access**: `src/lib/permissions.ts` declares resources and roles, `/api/admin/notes` and `/admin` are guarded by permissions rather than a session alone, and `npm run role:set -- you@example.com admin` promotes an account. Signup can never set a role.
-
-## Commands
-
-| Command                       | What it does                                                             |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| `npm run setup`               | Install, configure, start local PostgreSQL if needed, migrate, diagnose  |
-| `npm run dev`                 | Prepare the database and start the development app                       |
-| `npm run db:up`               | Start this copy's local PostgreSQL; skip for an external connection      |
-| `npm run db:status`           | Inspect this copy's database container                                   |
-| `npm run db:logs`             | Read the last 80 database log lines                                      |
-| `npm run test:setup`          | Verify a fresh setup, retries, and data persistence in a disposable copy |
-| `npm run db:down`             | Stop local containers while preserving the volume                        |
-| `npm run doctor`              | Check config, database connection, auth tables, and AI files             |
-| `npm run db:generate`         | Generate migration SQL after a schema edit                               |
-| `npm run db:migrate`          | Apply committed migrations                                               |
-| `npm run role:set`            | Grant a role: `npm run role:set -- you@example.com admin`                |
-| `npm run db:studio`           | Inspect the database with Drizzle Studio                                 |
-| `npm run check`               | Lint, typecheck, and tests against disposable PostgreSQL                 |
-| `npm run build` / `npm start` | Build and serve the production app                                       |
-| `npm test`                    | Run setup, copying, and real PostgreSQL migration tests                  |
-| `npm run test:e2e`            | Run browser tests against a separate PostgreSQL container                |
-| `npm run format`              | Format source and docs                                                   |
-
-Tests require Docker even if your app uses a hosted database. They launch a unique disposable PostgreSQL server, inject its URL into the test processes, and remove it afterward. Your app database is never used. Browser tests use port **3101**; first run `npx playwright install chromium` and `npm run build`.
-
-## Customize and extend
-
-- Identity: `starter.config.json` and `src/config/site.ts`.
-- Your first feature: `src/app/(protected)/app/page.tsx`.
-- UI tokens: `src/app/globals.css`.
-- Tables: `src/db/schema/` (export tables from `index.ts`); use `pgTable`, PostgreSQL booleans, and timestamps.
-- Add UI primitives: `npx shadcn@4.21.0 add dialog`.
-- Create another PostgreSQL derivative: `npm run create:variant -- dashboard ../my-dashboard`.
-
-See [architecture](docs/architecture.md), [derivatives](docs/derivatives.md), [prompts](docs/prompts.md), and [changes from SQLite](docs/variant.md).
-
-## Hosting
-
-Use a Node.js-compatible host and persistent PostgreSQL service. Set private `DATABASE_URL`, `BETTER_AUTH_SECRET`, and public `BETTER_AUTH_URL` settings. Apply migrations once per release, then build and start. The app itself does not need a persistent database file. For serverless or multiple instances, use an appropriate database pooler and connection limits. See [deployment](docs/deployment.md).
-
-For container hosts, `Dockerfile` builds the app (`docker build -t my-app .`) and a release migration job (`docker build --target migrator -t my-app-migrate .`). It is for production only; local development still uses `npm run dev` with `compose.dev.yaml`.
-
-Email verification, password recovery email, social login, billing, and AI provider calls are not configured. Add only the services your product needs.
-
-## Troubleshooting
-
-- **Docker not found / cannot connect:** install and start Docker Desktop, then run setup again.
-- **Your saved database port is occupied:** before first setup, optionally set `POSTGRES_PORT=5434` in `.env.local`. For an existing local setup, update both `POSTGRES_PORT` and the port inside `DATABASE_URL`, then restart the database.
-- **Database password rejected:** verify your private settings. Changing `POSTGRES_PASSWORD` does not change a password inside an existing Docker volume. Restore the original value or deliberately rotate the database credential; do not delete the volume to fix it.
-- **App port changed:** set `BETTER_AUTH_URL=http://localhost:3001` in `.env.local`, then run `npm run dev -- --port 3001`.
-- **Missing auth tables:** run `npm run db:migrate`.
-- **Connection fails:** run `npm run doctor`. Check the URL, network rules, TLS, and credentials. Connection strings are kept out of diagnostic output.
-
-MIT. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+MIT. Lihat `LICENSE` dan `THIRD_PARTY_NOTICES.md`.

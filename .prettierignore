@@ -1,6 +1,10 @@
 node_modules
 .next
 .data
+.bikinpakeai
+.claude
+.codex
+.cursor
 package-lock.json
 drizzle/meta
 next-env.d.ts
